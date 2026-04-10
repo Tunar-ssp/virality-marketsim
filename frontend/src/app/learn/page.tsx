@@ -1,213 +1,249 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { GraduationCap, BookOpen, Search, ArrowRight, CheckCircle, XCircle, Lightbulb, ChevronDown, ChevronUp } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  BookOpen, 
+  Search, 
+  TrendingUp, 
+  ShieldCheck, 
+  Zap, 
+  Target, 
+  GraduationCap, 
+  PlayCircle, 
+  ChevronRight, 
+  Bot, 
+  Sparkles,
+  Info,
+  CheckCircle2,
+  Lock,
+  MessageSquare,
+  Globe
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-const CONCEPTS = [
+const MODULES = [
   {
-    id: 'var',
-    title: 'Value at Risk (VaR)',
-    category: 'Risk Management',
-    difficulty: 'Intermediate',
-    summary: 'VaR estimates the maximum loss a portfolio might experience at a given confidence level over a specific time period.',
-    details: 'For example, a 1-day 95% VaR of $10,000 means there is a 95% chance your portfolio will not lose more than $10,000 in a single day. VaR is calculated using historical simulation, variance-covariance, or Monte Carlo methods.',
-    tryRoute: '/risk',
+    id: 'intro',
+    title: 'Market Fundamentals',
+    category: 'Level 1',
+    duration: '15 min',
+    lessons: 4,
+    progress: 100,
+    icon: Globe,
+    desc: 'Understanding order books, liquidity basics, and the psychology of price action.',
+    locked: false,
   },
   {
-    id: 'dca',
-    title: 'Dollar-Cost Averaging',
-    category: 'Strategy',
-    difficulty: 'Beginner',
-    summary: 'Invest a fixed amount at regular intervals, regardless of the asset price.',
-    details: 'DCA reduces the impact of volatility by spreading purchases over time. You buy more shares when prices are low and fewer when prices are high. Over time, this averages your cost basis and reduces timing risk.',
-    tryRoute: '/strategies',
+    id: 'risk',
+    title: 'Professional Risk Management',
+    category: 'Level 2',
+    duration: '45 min',
+    lessons: 6,
+    progress: 40,
+    icon: ShieldCheck,
+    desc: 'Mastering Value at Risk (VaR), position sizing, and the Kelly Criterion.',
+    locked: false,
   },
   {
-    id: 'sharpe',
-    title: 'Sharpe Ratio',
-    category: 'Metrics',
-    difficulty: 'Intermediate',
-    summary: 'Measures risk-adjusted return by comparing excess return to standard deviation.',
-    details: 'Sharpe Ratio = (Portfolio Return - Risk-Free Rate) / Portfolio Std Dev. A ratio above 1 is considered acceptable, above 2 is very good, and above 3 is excellent. It helps compare strategies with different risk profiles.',
-    tryRoute: '/simulator',
-  },
-  {
-    id: 'monte-carlo',
-    title: 'Monte Carlo Simulation',
-    category: 'Risk Management',
-    difficulty: 'Advanced',
-    summary: 'Uses random sampling to model probability distributions of possible outcomes.',
-    details: 'Monte Carlo simulation generates thousands of random price paths based on historical volatility and drift parameters. This allows you to estimate the probability of different portfolio outcomes and stress-test your strategy.',
-    tryRoute: '/risk',
-  },
-  {
-    id: 'drawdown',
-    title: 'Maximum Drawdown',
-    category: 'Risk Management',
-    difficulty: 'Beginner',
-    summary: 'The largest peak-to-trough decline in portfolio value during a specific period.',
-    details: 'If your portfolio reached $110,000 and then fell to $90,000, your maximum drawdown is -18.2%. This metric helps assess the worst-case scenario and is critical for determining position sizing and risk tolerance.',
-    tryRoute: '/risk',
-  },
-  {
-    id: 'correlation',
-    title: 'Asset Correlation',
-    category: 'Portfolio Theory',
-    difficulty: 'Intermediate',
-    summary: 'Measures how two assets move relative to each other, from -1 (opposite) to +1 (identical).',
-    details: 'Low or negative correlations between portfolio assets reduce overall risk through diversification. For example, gold often has a negative correlation with stocks, providing a hedge during market downturns.',
-    tryRoute: '/risk',
+    id: 'algo',
+    title: 'Algorithmic Architectures',
+    category: 'Level 3',
+    duration: '1.2 hr',
+    lessons: 8,
+    progress: 0,
+    icon: Zap,
+    desc: 'Designing mean-reversion and momentum bots using stochastic modeling.',
+    locked: true,
   },
 ];
 
-const QUIZ_QUESTIONS = [
-  {
-    question: 'What does a Sharpe Ratio of 2.0 indicate?',
-    options: ['Poor risk-adjusted returns', 'Average returns', 'Very good risk-adjusted returns', 'Excessive risk'],
-    correct: 2,
+const CURATED_CONCEPTS = [
+  { 
+    title: 'Monte Carlo Path Analysis', 
+    desc: 'Using random walks to project 10,000 potential outcomes for your portfolio.',
+    tag: 'Advanced',
+    color: 'text-primary'
   },
-  {
-    question: 'What is the primary benefit of Dollar-Cost Averaging?',
-    options: ['Maximizes short-term gains', 'Reduces impact of volatility', 'Eliminates all risk', 'Increases leverage'],
-    correct: 1,
+  { 
+    title: 'Alpha vs Beta', 
+    desc: 'Distinguishing between systematic market returns and skill-based technical edge.',
+    tag: 'Intermediate',
+    color: 'text-cta'
   },
-  {
-    question: 'A 95% VaR of $5,000 means:',
-    options: ['You will always lose $5,000', 'There is a 5% chance of losing more than $5,000', 'You will gain $5,000', 'Your portfolio is worth $5,000'],
-    correct: 1,
+  { 
+    title: 'Drawdown Tolerance', 
+    desc: 'The psychological impact and mathematical repair time of peak-to-trough losses.',
+    tag: 'Beginner',
+    color: 'text-success'
   },
 ];
 
-export default function LearnPage() {
-  const [searchTerm, setSearchTerm] = useState('');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [quizAnswers, setQuizAnswers] = useState<Record<number, number>>({});
-  const [showResults, setShowResults] = useState(false);
 
-  const filtered = CONCEPTS.filter(c =>
-    c.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    c.category.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const correctCount = Object.entries(quizAnswers).filter(([qi, ai]) => QUIZ_QUESTIONS[parseInt(qi)].correct === ai).length;
+export default function AcademyPage() {
+  const [search, setSearch] = useState('');
 
   return (
-    <div className="space-y-8 pb-10">
-      <div>
-        <h2 className="text-3xl font-bold text-white">Learning Center</h2>
-        <p className="text-slate-400 mt-1">Master investment concepts and test your knowledge with interactive quizzes.</p>
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            Trading Academy
+            <GraduationCap className="w-8 h-8 text-primary" />
+          </h2>
+          <p className="text-muted mt-2 text-lg">Interactive curriculum designed to transform beginners into algorithmic traders.</p>
+        </div>
+        <div className="flex items-center gap-3">
+           <div className="bg-surface-2/50 border border-card-border px-6 py-4 rounded-2xl flex items-center gap-4">
+              <div className="text-right">
+                 <p className="text-[10px] font-black text-muted uppercase tracking-widest">Global Rank</p>
+                 <p className="text-xl font-black text-white">#1,240</p>
+              </div>
+              <div className="w-px h-10 bg-card-border" />
+              <div className="flex flex-col gap-1">
+                 <div className="flex items-center gap-8 justify-between">
+                    <span className="text-[10px] font-bold text-muted uppercase">EXP</span>
+                    <span className="text-[10px] font-bold text-primary">2,450 / 5,000</span>
+                 </div>
+                 <div className="w-32 h-1.5 bg-surface-2 rounded-full overflow-hidden">
+                    <div className="h-full bg-primary" style={{ width: '49%' }} />
+                 </div>
+              </div>
+           </div>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-        {/* Concepts */}
-        <div className="xl:col-span-2 space-y-6">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-            <input type="text" value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-              placeholder="Search concepts..." className="w-full bg-slate-900 border border-card-border rounded-lg py-2.5 pl-10 pr-4 text-sm focus:outline-none focus:border-primary/50" />
-          </div>
+        {/* Main Curriculum */}
+        <div className="xl:col-span-2 space-y-8">
+           <div className="relative">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted" />
+              <input 
+                type="text" 
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Search curriculum, concepts, or simulators..." 
+                className="w-full bg-surface-2 border border-card-border rounded-2xl py-4 pl-12 pr-6 text-sm text-white focus:outline-none focus:border-primary/50 focus:bg-surface-2/80 transition-all"
+              />
+           </div>
 
-          <div className="space-y-4">
-            {filtered.map((concept, i) => (
-              <motion.div key={concept.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.03 }}
-                className="glass overflow-hidden"
-              >
-                <button onClick={() => setExpandedId(expandedId === concept.id ? null : concept.id)}
-                  className="w-full p-5 flex items-start justify-between cursor-pointer hover:bg-white/[0.02] transition-colors text-left">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-2">
-                      <span className={cn("px-2 py-0.5 rounded text-[9px] font-bold uppercase",
-                        concept.difficulty === 'Beginner' ? "bg-green-500/10 text-green-500" :
-                        concept.difficulty === 'Intermediate' ? "bg-primary/10 text-primary" :
-                        "bg-red-500/10 text-red-500"
-                      )}>{concept.difficulty}</span>
-                      <span className="text-[9px] text-slate-600">•</span>
-                      <span className="text-[9px] text-slate-500 uppercase tracking-wider font-bold">{concept.category}</span>
+           <div className="space-y-6">
+              <h4 className="text-xl font-bold text-white flex items-center gap-2 px-2">
+                 Active Learning Path
+              </h4>
+              <div className="grid grid-cols-1 gap-4">
+                {MODULES.map((m, i) => (
+                  <motion.div 
+                    key={m.id}
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.1 }}
+                    className={cn(
+                      "glass p-6 group transition-all relative overflow-hidden flex flex-col md:flex-row md:items-center gap-6",
+                      m.locked ? "opacity-60 grayscale cursor-not-allowed" : "glass-hover cursor-pointer"
+                    )}
+                  >
+                    <div className={cn(
+                      "w-16 h-16 rounded-2xl bg-surface-2 border border-card-border flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform shadow-lg",
+                      m.progress === 100 ? "text-success border-success/20" : "text-primary"
+                    )}>
+                       {m.progress === 100 ? <CheckCircle2 className="w-8 h-8" /> : (m.locked ? <Lock className="w-6 h-6 text-muted" /> : <m.icon className="w-8 h-8" />)}
                     </div>
-                    <h4 className="font-bold text-white">{concept.title}</h4>
-                    <p className="text-xs text-slate-400 mt-1">{concept.summary}</p>
-                  </div>
-                  {expandedId === concept.id ? <ChevronUp className="w-5 h-5 text-slate-500 ml-4" /> : <ChevronDown className="w-5 h-5 text-slate-500 ml-4" />}
-                </button>
-                {expandedId === concept.id && (
-                  <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }}
-                    className="px-5 pb-5 border-t border-white/5">
-                    <p className="text-sm text-slate-300 leading-relaxed mt-4">{concept.details}</p>
-                    <a href={concept.tryRoute}
-                      className="inline-flex items-center gap-2 mt-4 px-4 py-2 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20">
-                      Try this in Simulator <ArrowRight className="w-3 h-3" />
-                    </a>
+                    
+                    <div className="flex-1 min-w-0">
+                       <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[10px] font-black text-primary uppercase tracking-widest">{m.category}</span>
+                          <span className="text-muted text-[10px]">•</span>
+                          <span className="text-muted text-[10px] font-bold">{m.duration}</span>
+                       </div>
+                       <h5 className="text-lg font-extrabold text-white mb-2">{m.title}</h5>
+                       <p className="text-sm text-slate-400 leading-relaxed mb-4">{m.desc}</p>
+                       <div className="flex items-center gap-3">
+                          <div className="flex-1 max-w-[200px] h-1.5 bg-surface-2 rounded-full overflow-hidden">
+                             <div className={cn("h-full", m.progress === 100 ? "bg-success" : "bg-primary")} style={{ width: `${m.progress}%` }} />
+                          </div>
+                          <span className="text-[10px] font-black text-muted uppercase tracking-widest">{m.progress}% Complete</span>
+                       </div>
+                    </div>
+
+                    <div className="shrink-0 flex items-center justify-end">
+                       <button className={cn(
+                         "flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all",
+                         m.locked ? "bg-surface-2 text-muted" : "bg-primary text-white shadow-lg shadow-primary/20 hover:scale-105"
+                       )}>
+                          {m.progress === 100 ? 'Review Lesson' : (m.locked ? 'Unlock Module' : 'Resume Lesson')}
+                          <ChevronRight className="w-4 h-4" />
+                       </button>
+                    </div>
                   </motion.div>
-                )}
-              </motion.div>
-            ))}
-          </div>
+                ))}
+              </div>
+           </div>
         </div>
 
-        {/* Quiz */}
-        <div className="glass p-6 h-fit sticky top-24">
-          <div className="flex items-center gap-2 mb-6">
-            <Lightbulb className="w-5 h-5 text-primary" />
-            <h3 className="font-bold text-white">Quick Quiz</h3>
-          </div>
-
-          <div className="space-y-6">
-            {QUIZ_QUESTIONS.map((q, qi) => (
-              <div key={qi}>
-                <p className="text-sm text-white font-medium mb-3">{qi + 1}. {q.question}</p>
-                <div className="space-y-2">
-                  {q.options.map((opt, oi) => {
-                    const isSelected = quizAnswers[qi] === oi;
-                    const isCorrect = showResults && q.correct === oi;
-                    const isWrong = showResults && isSelected && q.correct !== oi;
-                    return (
-                      <button key={oi}
-                        onClick={() => !showResults && setQuizAnswers(prev => ({ ...prev, [qi]: oi }))}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-lg text-xs transition-all border",
-                          isCorrect ? "bg-green-500/10 border-green-500/30 text-green-400" :
-                          isWrong ? "bg-red-500/10 border-red-500/30 text-red-400" :
-                          isSelected ? "bg-primary/10 border-primary/30 text-primary" :
-                          "bg-white/[0.03] border-white/5 text-slate-400 hover:bg-white/5"
-                        )}>
-                        <div className="flex items-center gap-2">
-                          {isCorrect && <CheckCircle className="w-3 h-3 text-green-500" />}
-                          {isWrong && <XCircle className="w-3 h-3 text-red-500" />}
-                          {opt}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+        {/* AI & Quick Insights Sidebar */}
+        <div className="space-y-8">
+           <div className="glass p-8 bg-gradient-to-br from-primary/10 via-transparent to-cta/10 border-primary/20 relative group">
+              <div className="absolute -top-12 -right-12 w-32 h-32 bg-primary/20 rounded-full blur-3xl group-hover:bg-primary/30 transition-colors" />
+              <div className="flex items-center gap-4 mb-6">
+                 <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary to-cta flex items-center justify-center border border-primary/20 shadow-lg shadow-primary/20">
+                    <Bot className="w-7 h-7 text-white" />
+                 </div>
+                 <div>
+                    <h4 className="text-lg font-extrabold text-white flex items-center gap-2">
+                       Academy AI
+                       <Sparkles className="w-4 h-4 text-primary animate-pulse" />
+                    </h4>
+                    <p className="text-[11px] text-muted font-bold uppercase tracking-widest">Dedicated Tutor</p>
+                 </div>
               </div>
-            ))}
-          </div>
+              
+              <div className="bg-surface-2/50 border border-card-border p-4 rounded-xl mb-6 italic text-[13px] text-slate-300 leading-relaxed">
+                 "Hello Trader! I see you're starting Level 2. I've analyzed your recent simulations and noticed you're over-leveraging on high-volatility pairs. Let's focus on the Kelly Criterion lesson next."
+              </div>
 
-          <div className="mt-6 pt-4 border-t border-white/5">
-            {!showResults ? (
-              <button onClick={() => setShowResults(true)}
-                disabled={Object.keys(quizAnswers).length < QUIZ_QUESTIONS.length}
-                className="w-full py-2.5 bg-primary text-white rounded-lg text-sm font-bold hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20 disabled:opacity-50">
-                Check Answers
+              <button className="w-full py-4 bg-white text-black rounded-xl font-black text-sm shadow-xl shadow-white/10 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2">
+                 <MessageSquare className="w-4 h-4 fill-current" />
+                 Open Tutor Session
               </button>
-            ) : (
-              <div className="text-center">
-                <p className="text-lg font-bold text-white">{correctCount}/{QUIZ_QUESTIONS.length} Correct</p>
-                <p className="text-xs text-slate-400 mt-1">
-                  {correctCount === QUIZ_QUESTIONS.length ? '🎉 Perfect score!' : 'Keep learning!'}
-                </p>
-                <button onClick={() => { setQuizAnswers({}); setShowResults(false); }}
-                  className="mt-3 text-xs text-primary font-bold hover:underline">
-                  Try Again
-                </button>
+           </div>
+
+           <div className="glass p-8 space-y-8">
+              <h4 className="text-lg font-bold text-white flex items-center gap-2">
+                 <Zap className="w-5 h-5 text-primary" />
+                 Smart Glossary
+              </h4>
+              <div className="space-y-6">
+                {CURATED_CONCEPTS.map((c, i) => (
+                  <div key={i} className="group cursor-help">
+                     <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-black text-white group-hover:text-primary transition-colors">{c.title}</span>
+                        <span className={cn("text-[8px] font-black uppercase px-2 py-0.5 rounded-md bg-surface-2 border border-card-border", c.color)}>
+                           {c.tag}
+                        </span>
+                     </div>
+                     <p className="text-[11px] text-muted leading-relaxed">{c.desc}</p>
+                  </div>
+                ))}
               </div>
-            )}
-          </div>
+              <button className="w-full py-3 border border-card-border text-[10px] font-black text-muted uppercase tracking-[0.2em] rounded-xl hover:bg-surface-2 transition-all">
+                 Browse 50+ Concepts
+              </button>
+           </div>
+
+           <div className="glass p-8 bg-surface-2/30 border-dashed">
+              <div className="flex items-center gap-3 mb-4">
+                 <Info className="w-5 h-5 text-muted" />
+                 <h4 className="text-sm font-bold text-white uppercase tracking-widest">Certification</h4>
+              </div>
+              <p className="text-[11px] text-muted leading-relaxed mb-6">
+                 Complete all 3 levels to unlock the <span className="text-primary font-bold italic">"Alpha Certified"</span> badge and get access to the high-throughput Alpaca API bridge.
+              </p>
+              <div className="h-1.5 w-full bg-surface-2 rounded-full overflow-hidden">
+                 <div className="h-full bg-surface-2 border-r-2 border-primary" style={{ width: '40%' }} />
+              </div>
+           </div>
         </div>
       </div>
     </div>

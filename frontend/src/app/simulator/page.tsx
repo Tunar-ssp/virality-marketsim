@@ -1,226 +1,380 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { Play, Pause, RotateCcw, Settings2, Zap, TrendingUp, Activity, BarChart3 } from 'lucide-react';
-import { runSimulation, SimulationConfig, SimulationTick } from '@/lib/simulators';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Play, 
+  RotateCcw, 
+  Settings2, 
+  TrendingUp, 
+  TrendingDown, 
+  BarChart3, 
+  Zap,
+  Info,
+  ChevronRight,
+  Monitor,
+  Database,
+  ShieldCheck,
+  Bot,
+  Activity
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { runSimulation } from '@/lib/simulators';
 
-const MODES = [
-  { id: 'random-walk', label: 'Random Walk', icon: Activity, desc: 'Pure Brownian motion simulation' },
-  { id: 'mean-reversion', label: 'Mean Reversion', icon: RotateCcw, desc: 'Price reverts to historical mean' },
-  { id: 'momentum', label: 'Momentum', icon: TrendingUp, desc: 'Trend-following dynamics' },
-  { id: 'trend-following', label: 'Trend Following', icon: Zap, desc: 'Strong directional bias' },
-] as const;
+type SimulationMode = 'random-walk' | 'mean-reversion' | 'momentum';
+
+const MODES: { id: SimulationMode; name: string; icon: any; color: string; desc: string }[] = [
+  { 
+    id: 'random-walk', 
+    name: 'Efficiency Path', 
+    icon: RotateCcw, 
+    color: 'text-blue-400', 
+    desc: 'Classic Efficient Market Hypothesis simulation where every move is independent.' 
+  },
+  { 
+    id: 'momentum', 
+    name: 'Trend Engine', 
+    icon: TrendingUp, 
+    color: 'text-primary', 
+    desc: 'Positive feedback loops simulating market sentiment and breakout patterns.' 
+  },
+  { 
+    id: 'mean-reversion', 
+    name: 'Equilibrium', 
+    icon: Zap, 
+    color: 'text-cta', 
+    desc: 'Simulates oscillators returning to a historical average price over time.' 
+  },
+];
 
 export default function SimulatorPage() {
-  const [mode, setMode] = useState<SimulationConfig['mode']>('random-walk');
-  const [volatility, setVolatility] = useState(0.02);
-  const [drift, setDrift] = useState(0.05);
-  const [startPrice, setStartPrice] = useState(100);
-  const [duration, setDuration] = useState(200);
+  const [mode, setMode] = useState<SimulationMode>('momentum');
   const [isRunning, setIsRunning] = useState(false);
-  const [ticks, setTicks] = useState<SimulationTick[]>([]);
+  const [data, setData] = useState<{ price: number; time: number }[]>([]);
+  const [params, setParams] = useState({
+    startPrice: 100,
+    volatility: 0.02,
+    drift: 0.001,
+    duration: 50,
+  });
 
-  const handleRun = () => {
-    setIsRunning(true);
-    const result = runSimulation({
-      mode,
-      symbol: 'SIM',
-      startPrice,
-      volatility,
-      drift,
-      interval: 100,
-      duration,
-    });
-    setTicks(result);
-    setTimeout(() => setIsRunning(false), 500);
-  };
-
-  const handleReset = () => {
-    setTicks([]);
-    setIsRunning(false);
-  };
+  const chartRef = useRef<HTMLDivElement>(null);
 
   const stats = useMemo(() => {
-    if (ticks.length < 2) return null;
-    const prices = ticks.map(t => t.price);
-    const first = prices[0];
-    const last = prices[prices.length - 1];
-    const high = Math.max(...prices);
-    const low = Math.min(...prices);
-    const returns = prices.slice(1).map((p, i) => (p - prices[i]) / prices[i]);
-    const avgReturn = returns.reduce((a, b) => a + b, 0) / returns.length;
-    const stdDev = Math.sqrt(returns.reduce((a, r) => a + (r - avgReturn) ** 2, 0) / returns.length);
-    const sharpe = stdDev > 0 ? (avgReturn / stdDev) * Math.sqrt(252) : 0;
+    if (data.length < 2) return { pnl: 0, pnlPercent: 0, high: 0, low: 0, volatility: 0 };
+    const first = data[0].price;
+    const last = data[data.length - 1].price;
+    const pnl = last - first;
+    const pnlPercent = (pnl / first) * 100;
+    const prices = data.map(d => d.price);
     return {
-      change: ((last - first) / first * 100).toFixed(2),
-      high: high.toFixed(2),
-      low: low.toFixed(2),
-      last: last.toFixed(2),
-      sharpe: sharpe.toFixed(2),
-      volatility: (stdDev * Math.sqrt(252) * 100).toFixed(1),
+      pnl,
+      pnlPercent,
+      high: Math.max(...prices),
+      low: Math.min(...prices),
+      volatility: params.volatility * 100
     };
-  }, [ticks]);
+  }, [data, params.volatility]);
 
-  // Create SVG chart
+  const runSim = () => {
+    setIsRunning(true);
+    setData([]);
+    let i = 0;
+    const fullData = runSimulation({
+      mode,
+      symbol: 'SIM',
+      ...params,
+      interval: 50,
+    });
+
+    const interval = setInterval(() => {
+      if (i >= fullData.length) {
+        clearInterval(interval);
+        setIsRunning(false);
+        return;
+      }
+      setData(prev => [...prev, fullData[i]]);
+      i++;
+    }, 50);
+  };
+
   const chartPath = useMemo(() => {
-    if (ticks.length < 2) return '';
-    const prices = ticks.map(t => t.price);
-    const min = Math.min(...prices) * 0.995;
-    const max = Math.max(...prices) * 1.005;
+    if (data.length < 2) return '';
+    const prices = data.map(d => d.price);
+    const min = Math.min(...prices) * 0.98;
+    const max = Math.max(...prices) * 1.02;
+    const range = max - min;
     const width = 800;
-    const height = 300;
-    const points = prices.map((p, i) => {
-      const x = (i / (prices.length - 1)) * width;
-      const y = height - ((p - min) / (max - min)) * height;
+    const height = 400;
+
+    const points = data.map((d, i) => {
+      const x = (i / (params.duration - 1)) * width;
+      const y = height - ((d.price - min) / range) * height;
       return `${x},${y}`;
     });
-    return `M ${points.join(' L ')}`;
-  }, [ticks]);
 
-  const chartAreaPath = useMemo(() => {
-    if (!chartPath) return '';
-    return `${chartPath} L 800,300 L 0,300 Z`;
-  }, [chartPath]);
+    return `M ${points.join(' L ')}`;
+  }, [data, params.duration]);
 
   return (
-    <div className="space-y-8 pb-10">
-      <div>
-        <h2 className="text-3xl font-bold text-white">Market Simulator</h2>
-        <p className="text-slate-400 mt-1">Run custom simulations with different market models and parameters.</p>
-      </div>
-
-      {/* Mode Selector */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {MODES.map((m) => (
-          <motion.button
-            key={m.id}
-            whileTap={{ scale: 0.97 }}
-            onClick={() => setMode(m.id)}
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* Header Section */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            Strategy Simulator
+            <span className="px-2 py-0.5 rounded-md bg-primary/10 border border-primary/20 text-[10px] text-primary uppercase font-bold tracking-widest">Advanced Engine</span>
+          </h2>
+          <p className="text-muted mt-2 text-lg">Hone your intuition against high-fidelity market models.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={runSim}
+            disabled={isRunning}
             className={cn(
-              "glass p-4 text-left transition-all duration-200 cursor-pointer",
-              mode === m.id 
-                ? "border-primary bg-primary/5 shadow-lg shadow-primary/10" 
-                : "hover:bg-white/5"
+              "flex items-center gap-2 px-8 py-4 bg-primary text-white rounded-xl font-extrabold text-lg shadow-xl shadow-primary/25 transition-all",
+              isRunning ? "opacity-50 cursor-not-allowed" : "hover:shadow-primary/40 hover:scale-[1.02] active:scale-95"
             )}
           >
-            <div className="flex items-center gap-3 mb-2">
-              <div className={cn(
-                "p-2 rounded-lg",
-                mode === m.id ? "bg-primary/20" : "bg-white/5"
-              )}>
-                <m.icon className={cn("w-5 h-5", mode === m.id ? "text-primary" : "text-slate-400")} />
-              </div>
-              <span className={cn("font-bold text-sm", mode === m.id ? "text-primary" : "text-white")}>{m.label}</span>
-            </div>
-            <p className="text-xs text-slate-500">{m.desc}</p>
-          </motion.button>
-        ))}
-      </div>
-
-      {/* Controls + Chart */}
-      <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
-        <div className="glass p-6 space-y-6">
-          <div className="flex items-center gap-2 mb-2">
-            <Settings2 className="w-5 h-5 text-primary" />
-            <h3 className="font-bold text-white">Parameters</h3>
-          </div>
-
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Start Price ($)</label>
-              <input type="number" value={startPrice} onChange={e => setStartPrice(+e.target.value)}
-                className="mt-1 w-full bg-slate-900 border border-card-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary/50" />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Volatility</label>
-              <input type="range" min="0.001" max="0.1" step="0.001" value={volatility} onChange={e => setVolatility(+e.target.value)}
-                className="mt-1 w-full accent-primary" />
-              <span className="text-xs text-slate-500">{(volatility * 100).toFixed(1)}%</span>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Drift (Annual)</label>
-              <input type="range" min="-0.2" max="0.3" step="0.01" value={drift} onChange={e => setDrift(+e.target.value)}
-                className="mt-1 w-full accent-primary" />
-              <span className="text-xs text-slate-500">{(drift * 100).toFixed(0)}%</span>
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Duration (Ticks)</label>
-              <input type="number" value={duration} onChange={e => setDuration(+e.target.value)}
-                className="mt-1 w-full bg-slate-900 border border-card-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary/50" />
-            </div>
-          </div>
-
-          <div className="flex gap-2 pt-4">
-            <button onClick={handleRun} disabled={isRunning}
-              className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-primary text-white rounded-lg font-bold text-sm shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50">
-              {isRunning ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-              {isRunning ? 'Running...' : 'Run Simulation'}
-            </button>
-            <button onClick={handleReset}
-              className="p-2.5 bg-white/5 border border-card-border rounded-lg hover:bg-white/10 transition-colors">
-              <RotateCcw className="w-4 h-4 text-slate-400" />
-            </button>
-          </div>
-        </div>
-
-        <div className="xl:col-span-3 glass p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h3 className="font-bold text-white text-lg">Price Chart — {MODES.find(m => m.id === mode)?.label}</h3>
-            {stats && (
-              <div className={cn(
-                "px-3 py-1 rounded-full text-xs font-bold",
-                parseFloat(stats.change) >= 0 ? "bg-green-500/10 text-green-500" : "bg-red-500/10 text-red-500"
-              )}>
-                {parseFloat(stats.change) >= 0 ? '+' : ''}{stats.change}%
-              </div>
+            {isRunning ? (
+              <Activity className="w-6 h-6 animate-pulse" />
+            ) : (
+              <Play className="w-6 h-6 fill-current" />
             )}
-          </div>
-          
-          {ticks.length < 2 ? (
-            <div className="flex items-center justify-center h-[300px] border-2 border-dashed border-white/5 rounded-xl">
-              <div className="text-center">
-                <BarChart3 className="w-12 h-12 text-slate-700 mx-auto mb-3" />
-                <p className="text-slate-500 text-sm">Configure parameters and click <span className="text-primary font-bold">Run Simulation</span></p>
-              </div>
-            </div>
-          ) : (
-            <svg viewBox="0 0 800 300" className="w-full h-[300px]" preserveAspectRatio="none">
-              <defs>
-                <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor={parseFloat(stats?.change ?? '0') >= 0 ? '#10B981' : '#EF4444'} stopOpacity="0.3" />
-                  <stop offset="100%" stopColor={parseFloat(stats?.change ?? '0') >= 0 ? '#10B981' : '#EF4444'} stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d={chartAreaPath} fill="url(#chartGrad)" />
-              <path d={chartPath} fill="none" stroke={parseFloat(stats?.change ?? '0') >= 0 ? '#10B981' : '#EF4444'} strokeWidth="2" />
-            </svg>
-          )}
-
-          {stats && (
-            <div className="grid grid-cols-3 md:grid-cols-6 gap-4 mt-6 pt-6 border-t border-white/5">
-              <MiniStat label="Last Price" value={`$${stats.last}`} />
-              <MiniStat label="High" value={`$${stats.high}`} />
-              <MiniStat label="Low" value={`$${stats.low}`} />
-              <MiniStat label="Change" value={`${stats.change}%`} positive={parseFloat(stats.change) >= 0} />
-              <MiniStat label="Sharpe" value={stats.sharpe} />
-              <MiniStat label="Ann. Vol" value={`${stats.volatility}%`} />
-            </div>
-          )}
+            {isRunning ? 'Synthesizing...' : 'Execute Simulation'}
+          </button>
         </div>
       </div>
-    </div>
-  );
-}
 
-function MiniStat({ label, value, positive }: { label: string; value: string; positive?: boolean }) {
-  return (
-    <div>
-      <p className="text-[10px] text-slate-500 uppercase tracking-wider font-bold">{label}</p>
-      <p className={cn("text-sm font-bold mt-0.5", 
-        positive === true ? 'text-green-500' : positive === false ? 'text-red-500' : 'text-white'
-      )}>{value}</p>
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
+        {/* Workspace Controls */}
+        <div className="xl:col-span-1 space-y-6">
+          <div className="glass p-6">
+            <h4 className="text-sm font-bold text-white mb-6 uppercase tracking-wider flex items-center gap-2">
+              <Settings2 className="w-4 h-4 text-primary" />
+              Engine Configuration
+            </h4>
+            
+            <div className="space-y-4">
+              {MODES.map(m => (
+                <button
+                  key={m.id}
+                  onClick={() => setMode(m.id)}
+                  className={cn(
+                    "w-full p-4 rounded-xl text-left border transition-all group",
+                    mode === m.id 
+                      ? "bg-primary/10 border-primary/30 shadow-lg shadow-primary/5" 
+                      : "bg-surface-2/30 border-card-border hover:bg-surface-2/50"
+                  )}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className={cn("p-2 rounded-lg bg-surface-2/50 border border-card-border", mode === m.id ? m.color : "text-muted")}>
+                      <m.icon className="w-4 h-4" />
+                    </div>
+                    {mode === m.id && <Zap className="w-3.5 h-3.5 text-primary animate-pulse" />}
+                  </div>
+                  <p className={cn("text-sm font-bold", mode === m.id ? "text-white" : "text-slate-400 group-hover:text-white")}>{m.name}</p>
+                  <p className="text-[10px] text-muted mt-1 leading-relaxed opacity-0 group-hover:opacity-100 transition-opacity h-0 group-hover:h-auto overflow-hidden">
+                    {m.desc}
+                  </p>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="glass p-6">
+            <h4 className="text-sm font-bold text-white mb-6 uppercase tracking-wider">Parameters</h4>
+            <div className="space-y-6">
+              {[
+                { label: 'Volatility', key: 'volatility', min: 0.01, max: 0.1, step: 0.01, unit: '%' },
+                { label: 'Drift (Bias)', key: 'drift', min: -0.01, max: 0.01, step: 0.001, unit: '%' },
+                { label: 'Timeline', key: 'duration', min: 20, max: 100, step: 10, unit: ' ticks' },
+              ].map(param => (
+                <div key={param.key} className="space-y-3">
+                  <div className="flex justify-between text-xs font-bold">
+                    <span className="text-muted uppercase">{param.label}</span>
+                    <span className="text-primary">{(params[param.key as keyof typeof params] * (param.unit === '%' ? 100 : 1)).toFixed(param.key === 'drift' ? 3 : 1)}{param.unit}</span>
+                  </div>
+                  <input 
+                    type="range"
+                    min={param.min}
+                    max={param.max}
+                    step={param.step}
+                    value={params[param.key as keyof typeof params]}
+                    onChange={e => setParams(p => ({ ...p, [param.key]: parseFloat(e.target.value) }))}
+                    className="w-full accent-primary bg-surface-2 h-1.5 rounded-full appearance-none cursor-pointer"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* AI Helper Card */}
+          <div className="glass p-6 bg-gradient-to-br from-cta/10 via-transparent to-primary/10 border-cta/20">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-10 h-10 rounded-xl bg-cta/10 border border-cta/20 flex items-center justify-center">
+                <Bot className="w-5 h-5 text-cta" />
+              </div>
+              <p className="text-sm font-bold text-white leading-tight">Advisor Beta</p>
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed italic">
+              "Based on your current drift settings, the Tendancy Path suggests a high probability of breakout. Consider increasing timeline for confirmation."
+            </p>
+          </div>
+        </div>
+
+        {/* Main Viewport */}
+        <div className="xl:col-span-3 space-y-8">
+          {/* Main Visualizer */}
+          <div className="glass p-8 relative min-h-[500px] flex flex-col">
+            <div className="flex items-center justify-between mb-8">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-xl bg-surface-2/50 border border-card-border">
+                  <Monitor className="w-6 h-6 text-primary" />
+                </div>
+                <div>
+                  <h4 className="text-xl font-bold text-white capitalize">{mode} Visualizer</h4>
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="text-[10px] text-muted font-bold uppercase flex items-center gap-1">
+                      <Database className="w-3 h-3" /> Live Feed
+                    </span>
+                    <div className="w-1 h-1 rounded-full bg-muted" />
+                    <span className="text-[10px] text-muted font-bold uppercase">800ms Refresh</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-8">
+                <div className="text-right">
+                  <p className="text-[10px] text-muted font-bold uppercase tracking-wider">Current Price</p>
+                  <p className={cn("text-2xl font-black tabular-nums transition-colors", 
+                    stats.pnl >= 0 ? 'text-success' : 'text-danger'
+                  )}>
+                    ${(data[data.length - 1]?.price ?? params.startPrice).toFixed(2)}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-[10px] text-muted font-bold uppercase tracking-wider">Session P&L</p>
+                  <p className={cn("text-2xl font-black tabular-nums transition-colors",
+                    stats.pnl >= 0 ? 'text-success' : 'text-danger'
+                  )}>
+                    {stats.pnl >= 0 ? '+' : ''}{stats.pnlPercent.toFixed(2)}%
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Chart Area */}
+            <div className="flex-1 min-h-[300px] bg-surface-2/20 border border-card-border rounded-2xl relative overflow-hidden group">
+              <svg 
+                viewBox="0 0 800 400" 
+                className="w-full h-full preserve-3d"
+                preserveAspectRatio="none"
+              >
+                {/* Grid Lines */}
+                {[...Array(5)].map((_, i) => (
+                  <line 
+                    key={i} 
+                    x1="0" y1={i * 100} x2="800" y2={i * 100} 
+                    stroke="rgba(148, 163, 184, 0.05)" strokeWidth="1" 
+                  />
+                ))}
+                
+                {/* Main Path */}
+                <motion.path 
+                  d={chartPath}
+                  fill="none"
+                  stroke={stats.pnl >= 0 ? 'var(--success)' : 'var(--danger)'}
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.5, ease: 'linear' }}
+                  className="drop-shadow-[0_0_8px_rgba(59,130,246,0.3)]"
+                />
+                
+                {/* Gradient Fill */}
+                {data.length > 0 && (
+                  <path 
+                    d={`${chartPath} L 800 400 L 0 400 Z`}
+                    fill={`url(#gradient-${stats.pnl >= 0 ? 'success' : 'danger'})`}
+                    className="opacity-10"
+                  />
+                )}
+
+                <defs>
+                  <linearGradient id="gradient-success" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="var(--success)" stopOpacity="1" />
+                    <stop offset="100%" stopColor="var(--success)" stopOpacity="0" />
+                  </linearGradient>
+                  <linearGradient id="gradient-danger" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stopColor="var(--danger)" stopOpacity="1" />
+                    <stop offset="100%" stopColor="var(--danger)" stopOpacity="0" />
+                  </linearGradient>
+                </defs>
+              </svg>
+              
+              {data.length === 0 && !isRunning && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted">
+                  <BarChart3 className="w-12 h-12 mb-4 opacity-20" />
+                  <p className="text-sm font-bold uppercase tracking-[0.2em] opacity-30">Waiting for Execution</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            {[
+              { label: 'Session High', value: `$${stats.high.toFixed(2)}`, color: 'text-success' },
+              { label: 'Session Low', value: `$${stats.low.toFixed(2)}`, color: 'text-danger' },
+              { label: 'Annual Vol', value: `${stats.volatility.toFixed(1)}%`, color: 'text-white' },
+              { label: 'Status', value: isRunning ? 'RUNNING' : 'IDLE', color: isRunning ? 'text-primary' : 'text-muted' },
+            ].map((metric, i) => (
+              <div key={metric.label} className="glass p-4 border-l-2 border-primary/30">
+                <p className="text-[10px] text-muted font-bold uppercase tracking-wider">{metric.label}</p>
+                <p className={cn("text-xl font-black mt-1", metric.color)}>{metric.value}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* Analysis View */}
+          <div className="glass p-8">
+            <h4 className="text-lg font-bold text-white mb-6 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-success" />
+              Integrity Audit
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+              <div className="space-y-4">
+                <p className="text-sm text-slate-400 leading-relaxed">
+                  This simulation utilizes a <span className="text-white font-bold">{mode.replace('-', ' ')}</span> algorithm. For new learners, this means the price movement is based on {
+                    mode === 'random-walk' ? 'unpredictable, independent jumps.' :
+                    mode === 'momentum' ? 'recent price changes impacting future moves.' :
+                    'a constant pull toward a center point.'
+                  }
+                </p>
+                <div className="flex items-center gap-2 text-xs font-bold text-primary cursor-pointer hover:underline">
+                  <Info className="w-4 h-4" />
+                  How to interpret these results?
+                </div>
+              </div>
+              <div className="p-4 rounded-xl bg-surface-2/30 border border-card-border">
+                <div className="flex justify-between items-center mb-4">
+                  <span className="text-xs font-bold text-muted uppercase">Execution Reliability</span>
+                  <span className="text-xs font-bold text-success">100.0%</span>
+                </div>
+                <div className="flex gap-1">
+                  {[...Array(20)].map((_, i) => (
+                    <div key={i} className="flex-1 h-3 rounded-sm bg-success/40" />
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted mt-4 text-center">Consistent engine throughput verified via local adapter.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

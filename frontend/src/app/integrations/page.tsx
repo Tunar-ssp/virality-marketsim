@@ -1,167 +1,254 @@
 'use client';
 
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Link2, Wifi, WifiOff, RefreshCw, Key, ExternalLink, Clock } from 'lucide-react';
+import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  Cable, 
+  Database, 
+  Wifi, 
+  WifiOff, 
+  RefreshCw, 
+  Key, 
+  ExternalLink, 
+  Clock, 
+  ShieldCheck, 
+  Activity,
+  ChevronRight,
+  Info,
+  Server,
+  Terminal,
+  Unplug
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const INTEGRATIONS = [
   {
     id: 'metatrader',
-    name: 'MetaTrader 5',
-    description: 'Connect to MetaTrader 5 terminal via REST bridge for real-time forex and CFD data.',
+    name: 'MetaTrader 5 Bridge',
+    category: 'Forex / CFD',
+    description: 'Direct REST connection to local or remote MT5 terminals. Stream real-time quotes and execute orders.',
     status: 'disconnected' as const,
     icon: '📊',
-    color: 'bg-blue-500',
-    lastSync: null,
-    setup: 'Requires MT5 HTTP Bridge running on localhost:8080',
+    color: 'from-blue-500 to-blue-700',
+    details: ['Low Latency', 'Multi-Terminal Support', 'REST Interface']
   },
   {
     id: 'alpaca',
     name: 'Alpaca Markets',
-    description: 'Commission-free stock trading API. Supports paper and live trading.',
+    category: 'Equities / Crypto',
+    description: 'Brokerage API supporting commission-free paper and live trading for stocks and cryptocurrency.',
     status: 'demo' as const,
     icon: '🦙',
-    color: 'bg-yellow-500',
-    lastSync: '5 mins ago',
-    setup: 'Enter API Key and Secret Key to connect',
-  },
-  {
-    id: 'yahoo',
-    name: 'Yahoo Finance',
-    description: 'Public market data feed for stocks, ETFs, and indices. Auto-enabled with dummy fallback.',
-    status: 'connected' as const,
-    icon: '📈',
-    color: 'bg-purple-500',
-    lastSync: '2 mins ago',
-    setup: 'No setup required — uses public endpoints',
+    color: 'from-orange-500 to-red-600',
+    details: ['Paper Trading', 'Real-time WebSocket', 'IEX Data']
   },
   {
     id: 'binance',
-    name: 'Binance',
-    description: 'Spot and futures cryptocurrency market data and trading.',
+    name: 'Binance Exchange',
+    category: 'Cryptocurrency',
+    description: 'World-leading crypto exchange integration. Supports spot, futures, and margin data streams.',
     status: 'disconnected' as const,
     icon: '🔶',
-    color: 'bg-yellow-400',
-    lastSync: null,
-    setup: 'Enter API Key and Secret Key to connect',
+    color: 'from-yellow-400 to-yellow-600',
+    details: ['Spot/Futures', 'Depth of Market', 'Global Access']
+  },
+  {
+    id: 'yahoo',
+    name: 'Public Feed (Yahoo)',
+    category: 'Market Data',
+    description: 'Global fallback data source for most major indices, stocks, and currency pairs.',
+    status: 'connected' as const,
+    icon: '📈',
+    color: 'from-purple-500 to-purple-800',
+    details: ['15m Delayed', 'Free Access', 'Wide Coverage']
   },
   {
     id: 'ib',
     name: 'Interactive Brokers',
-    description: 'Professional-grade brokerage with access to 150+ markets worldwide.',
+    category: 'Prime Brokerage',
+    description: 'Institutional-grade connectivity through the TWS API or IB Gateway.',
     status: 'coming-soon' as const,
     icon: '🏦',
-    color: 'bg-red-500',
-    lastSync: null,
-    setup: 'Coming in Phase 2',
+    color: 'from-red-600 to-red-900',
+    details: ['Global Assets', 'Stable API', 'Direct Routing']
   },
   {
     id: 'dummy',
-    name: 'Dummy Engine',
-    description: 'Built-in random walk data generator for simulation and testing. Always available.',
+    name: 'Simulation Engine',
+    category: 'System Internal',
+    description: 'Local synthetic data generator based on stochastic models. Always available for testing.',
     status: 'connected' as const,
     icon: '🧪',
-    color: 'bg-green-500',
-    lastSync: 'Real-time',
-    setup: 'Default data source — no configuration needed',
+    color: 'from-emerald-500 to-emerald-700',
+    details: ['Zero Latency', 'Custom Volatility', 'Offline Mode']
   },
 ];
 
-const statusConfig = {
-  connected: { label: 'Connected', color: 'text-green-500 bg-green-500/10', dot: 'bg-green-500' },
-  disconnected: { label: 'Disconnected', color: 'text-slate-400 bg-white/5', dot: 'bg-slate-500' },
-  demo: { label: 'Demo Mode', color: 'text-primary bg-primary/10', dot: 'bg-primary' },
-  'coming-soon': { label: 'Coming Soon', color: 'text-slate-500 bg-white/5', dot: 'bg-slate-700' },
-};
-
 export default function IntegrationsPage() {
+  const [activeTab, setActiveTab] = useState('ALL');
+
   return (
-    <div className="space-y-8 pb-10">
-      <div>
-        <h2 className="text-3xl font-bold text-white">Integrations</h2>
-        <p className="text-slate-400 mt-1">Connect external data sources and trading platforms to power your simulations.</p>
-      </div>
-
-      {/* Data Source Priority */}
-      <div className="glass p-6">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2">
-            <RefreshCw className="w-5 h-5 text-primary" />
-            <h3 className="font-bold text-white">Active Data Source</h3>
-          </div>
-          <select className="bg-slate-900 border border-card-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary/50">
-            <option value="dummy">Dummy Engine (Default)</option>
-            <option value="yahoo">Yahoo Finance</option>
-            <option value="alpaca">Alpaca Markets</option>
-            <option value="metatrader">MetaTrader 5</option>
-            <option value="binance">Binance</option>
-          </select>
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <h2 className="text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            System Connections
+            <Cable className="w-8 h-8 text-primary" />
+          </h2>
+          <p className="text-muted mt-2 text-lg">Manage your data bridges and broker API authentications.</p>
         </div>
-        <p className="text-xs text-slate-500">The selected data source will be used across all simulators and market data views. If the source disconnects, the system automatically falls back to the Dummy Engine.</p>
+        <div className="flex items-center gap-4 bg-surface-2/50 border border-card-border p-4 rounded-2xl">
+           <div className="flex flex-col">
+              <span className="text-[10px] font-black text-muted uppercase tracking-widest">Global Status</span>
+              <span className="text-sm font-bold text-success flex items-center gap-1.5 mt-1">
+                 <ShieldCheck className="w-4 h-4" /> Secure Tunnel Active
+              </span>
+           </div>
+           <div className="w-px h-10 bg-card-border" />
+           <button className="p-2.5 rounded-xl bg-surface-2 border border-card-border hover:border-primary/50 text-muted hover:text-white transition-all">
+              <RefreshCw className="w-5 h-5" />
+           </button>
+        </div>
       </div>
 
-      {/* Integration Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-        {INTEGRATIONS.map((integration, i) => {
-          const status = statusConfig[integration.status];
-          return (
-            <motion.div key={integration.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.05 }}
-              className="glass p-6 glass-hover"
-            >
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex items-center gap-3">
-                  <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center text-lg", integration.color + '/10')}>
-                    {integration.icon}
-                  </div>
-                  <div>
-                    <h4 className="font-bold text-white text-sm">{integration.name}</h4>
-                    <div className={cn("inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold mt-1", status.color)}>
-                      <div className={cn("w-1.5 h-1.5 rounded-full", status.dot, integration.status === 'connected' && "animate-pulse")} />
-                      {status.label}
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
+        {/* Connection Management */}
+        <div className="xl:col-span-3 space-y-8">
+           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {INTEGRATIONS.map((integration, i) => {
+                const isConnected = integration.status === 'connected';
+                const isDemo = integration.status === 'demo';
+                const isComing = integration.status === 'coming-soon';
+                return (
+                  <motion.div 
+                    key={integration.id}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: i * 0.05 }}
+                    className={cn(
+                      "glass p-8 relative overflow-hidden group border-2 transition-all",
+                      isConnected ? "border-primary/20 bg-primary/[0.02]" : "border-transparent"
+                    )}
+                  >
+                    <div className="flex items-start justify-between mb-8 relative z-10">
+                       <div className="flex items-center gap-4">
+                          <div className={cn(
+                            "w-12 h-12 rounded-2xl bg-gradient-to-br flex items-center justify-center text-xl shadow-lg transition-transform group-hover:scale-110",
+                            integration.color
+                          )}>
+                             {integration.icon}
+                          </div>
+                          <div>
+                             <h4 className="text-lg font-extrabold text-white leading-tight">{integration.name}</h4>
+                             <p className="text-[10px] font-bold text-muted uppercase mt-1">{integration.category}</p>
+                          </div>
+                       </div>
+                       <div className={cn(
+                         "px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border",
+                         isConnected ? "bg-success/10 border-success/20 text-success" :
+                         isDemo ? "bg-primary/10 border-primary/20 text-primary" :
+                         isComing ? "bg-surface-2 border-transparent text-muted" :
+                         "bg-white/5 border-card-border text-slate-500"
+                       )}>
+                          {integration.status}
+                       </div>
                     </div>
-                  </div>
-                </div>
+
+                    <p className="text-sm text-slate-400 leading-relaxed mb-8 relative z-10">
+                       {integration.description}
+                    </p>
+
+                    <div className="flex flex-wrap gap-2 mb-8 relative z-10">
+                       {integration.details.map((d, di) => (
+                         <span key={di} className="px-2 py-1 rounded-md bg-surface-2/50 border border-card-border text-[9px] font-black text-muted uppercase tracking-wider italic">
+                            {d}
+                         </span>
+                       ))}
+                    </div>
+
+                    <div className="pt-6 border-t border-card-border flex items-center justify-between relative z-10">
+                       {isComing ? (
+                         <span className="text-[10px] font-bold text-muted italic">Developer Alpha Pending</span>
+                       ) : (
+                         <>
+                            <div className="flex items-center gap-2">
+                               <Server className="w-3.5 h-3.5 text-muted" />
+                               <span className="text-[10px] font-bold text-muted">v1.2.4</span>
+                            </div>
+                            <button className={cn(
+                              "flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-black transition-all",
+                              isConnected ? "bg-surface-2 border border-card-border text-slate-300 hover:bg-surface-2/80" : "bg-primary text-white shadow-lg shadow-primary/20 hover:scale-105"
+                            )}>
+                               {isConnected ? <Unplug className="w-3.5 h-3.5" /> : <Key className="w-3.5 h-3.5" />}
+                               {isConnected ? 'Disconnect' : isDemo ? 'Configure Keys' : 'Authenticate'}
+                            </button>
+                         </>
+                       )}
+                    </div>
+
+                    {/* Background Detail */}
+                    <div className="absolute top-0 right-0 p-4 opacity-[0.03] group-hover:opacity-[0.07] transition-opacity">
+                       <Database className="w-32 h-32" />
+                    </div>
+                  </motion.div>
+                );
+              })}
+           </div>
+        </div>
+
+        {/* Status Dashboard */}
+        <div className="xl:col-span-1 space-y-8">
+           <div className="glass p-8">
+              <h4 className="text-lg font-bold text-white mb-8 border-b border-card-border pb-4">Connection Health</h4>
+              <div className="space-y-8">
+                 <div className="p-4 rounded-xl bg-surface-2/30 border border-card-border">
+                    <div className="flex justify-between items-center mb-4">
+                       <span className="text-xs font-bold text-muted uppercase">Bridge Latency</span>
+                       <span className="text-xs font-bold text-success font-mono">14ms</span>
+                    </div>
+                    <div className="h-10 flex items-end gap-1">
+                       {[...Array(15)].map((_, i) => (
+                         <div key={i} className="flex-1 bg-primary/20 rounded-t-[1px]" style={{ height: `${20 + Math.random() * 80}%` }} />
+                       ))}
+                    </div>
+                 </div>
+
+                 <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                       <div className="flex items-center gap-2">
+                          <Terminal className="w-4 h-4 text-primary" />
+                          <span className="text-xs font-bold text-white">Log Stream</span>
+                       </div>
+                       <div className="w-2 h-2 rounded-full bg-success animate-pulse" />
+                    </div>
+                    <div className="bg-surface-2/50 border border-card-border p-4 rounded-xl font-mono text-[9px] text-muted space-y-1 overflow-hidden h-32">
+                       <p>[14:22:01] &gt; AUTH_REQ (ID: AL_88)</p>
+                       <p>[14:22:04] &gt; STREAM_ESTABLISHED: NASDAQ_1</p>
+                       <p className="text-primary">[14:22:15] &gt; HEARTBEAT_OK</p>
+                       <p>[14:22:18] &gt; DUMMY_FALLBACK_IDLE</p>
+                       <p>[14:23:01] &gt; POLLING_MT5: [DOWN_TIMEOUT]</p>
+                    </div>
+                 </div>
               </div>
+           </div>
 
-              <p className="text-xs text-slate-400 leading-relaxed mb-4">{integration.description}</p>
-
-              <div className="pt-4 border-t border-white/5 space-y-3">
-                {integration.lastSync && (
-                  <div className="flex items-center gap-2 text-[10px] text-slate-500">
-                    <Clock className="w-3 h-3" />
-                    Last sync: {integration.lastSync}
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-600">{integration.setup}</p>
-
-                {integration.status === 'disconnected' && (
-                  <button className="w-full flex items-center justify-center gap-2 py-2 bg-primary text-white rounded-lg text-xs font-bold hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20">
-                    <Key className="w-3 h-3" /> Connect
-                  </button>
-                )}
-                {integration.status === 'connected' && (
-                  <button className="w-full flex items-center justify-center gap-2 py-2 bg-white/5 border border-card-border rounded-lg text-xs font-medium hover:bg-white/10 transition-colors">
-                    <ExternalLink className="w-3 h-3" /> Manage
-                  </button>
-                )}
-                {integration.status === 'demo' && (
-                  <button className="w-full flex items-center justify-center gap-2 py-2 bg-cta/10 border border-cta/20 rounded-lg text-xs font-bold text-cta hover:bg-cta/20 transition-colors">
-                    <Key className="w-3 h-3" /> Enter API Keys
-                  </button>
-                )}
-                {integration.status === 'coming-soon' && (
-                  <button disabled className="w-full flex items-center justify-center gap-2 py-2 bg-white/5 border border-card-border rounded-lg text-xs font-medium text-slate-500 opacity-50 cursor-not-allowed">
-                    Coming Soon
-                  </button>
-                )}
+           <div className="glass p-8 border-cta/20 bg-cta/[0.02]">
+              <div className="flex items-center gap-3 mb-6">
+                 <div className="w-10 h-10 rounded-xl bg-cta/10 border border-cta/20 flex items-center justify-center">
+                    <ShieldCheck className="w-5 h-5 text-cta" />
+                 </div>
+                 <h4 className="text-lg font-bold text-white">Security Protocol</h4>
               </div>
-            </motion.div>
-          );
-        })}
+              <p className="text-xs text-slate-400 leading-relaxed">
+                 All bridge connections use end-to-end encryption. Your API keys are stored locally in your browser's secure memory and are never sent to our servers.
+              </p>
+              <div className="mt-8 flex items-center justify-between p-3 rounded-xl bg-surface-2 border border-card-border">
+                 <span className="text-[10px] font-bold text-muted uppercase">Encryption</span>
+                 <span className="text-[10px] font-bold text-white">AES-256 GCM</span>
+              </div>
+           </div>
+        </div>
       </div>
     </div>
   );

@@ -1,15 +1,28 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { Split, Play, Download, ArrowUpRight, ArrowDownRight, BarChart3 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { 
+  GitCompareArrows, 
+  Play, 
+  RotateCcw, 
+  Download, 
+  Layers, 
+  Zap, 
+  ShieldCheck, 
+  BarChart3, 
+  ChevronRight,
+  Target,
+  FlaskConical,
+  Activity
+} from 'lucide-react';
 import { DUMMY_STRATEGIES } from '@/lib/dummyData/strategies';
 import { runSimulation } from '@/lib/simulators';
 import { cn } from '@/lib/utils';
 
 export default function StrategiesPage() {
   const [selected, setSelected] = useState<string[]>(['buy-hold', 'momentum']);
-  const [showBacktest, setShowBacktest] = useState(false);
+  const [isBacktesting, setIsBacktesting] = useState(false);
   const [backtestData, setBacktestData] = useState<Record<string, number[]>>({});
 
   const toggle = (id: string) => {
@@ -17,40 +30,46 @@ export default function StrategiesPage() {
   };
 
   const handleBacktest = () => {
-    const data: Record<string, number[]> = {};
-    selected.forEach(id => {
-      const strategy = DUMMY_STRATEGIES.find(s => s.id === id);
-      if (!strategy) return;
-      const modeMap: Record<string, 'random-walk' | 'mean-reversion' | 'momentum'> = {
-        'buy-hold': 'random-walk',
-        'dca': 'random-walk',
-        'momentum': 'momentum',
-        'mean-reversion': 'mean-reversion',
-        'custom': 'random-walk',
-      };
-      const ticks = runSimulation({
-        mode: modeMap[id] || 'random-walk',
-        symbol: 'SIM',
-        startPrice: 100,
-        volatility: 0.015,
-        drift: strategy.cagr / 100,
-        interval: 100,
-        duration: 200,
+    setIsBacktesting(true);
+    setBacktestData({});
+    
+    setTimeout(() => {
+      const data: Record<string, number[]> = {};
+      selected.forEach(id => {
+        const strategy = DUMMY_STRATEGIES.find(s => s.id === id);
+        if (!strategy) return;
+        const modeMap: Record<string, 'random-walk' | 'mean-reversion' | 'momentum'> = {
+          'buy-hold': 'random-walk',
+          'dca': 'random-walk',
+          'momentum': 'momentum',
+          'mean-reversion': 'mean-reversion',
+          'custom': 'random-walk',
+        };
+        const ticks = runSimulation({
+          mode: modeMap[id] || 'random-walk',
+          symbol: 'SIM',
+          startPrice: 100,
+          volatility: 0.015,
+          drift: strategy.cagr / 100,
+          interval: 50,
+          duration: 100,
+        });
+        data[id] = ticks.map(t => t.price);
       });
-      data[id] = ticks.map(t => t.price);
-    });
-    setBacktestData(data);
-    setShowBacktest(true);
+      setBacktestData(data);
+      setIsBacktesting(false);
+    }, 1500);
   };
 
   const chartPaths = useMemo(() => {
-    if (!showBacktest || Object.keys(backtestData).length === 0) return {};
+    if (Object.keys(backtestData).length === 0) return {};
     const allPrices = Object.values(backtestData).flat();
-    const min = Math.min(...allPrices) * 0.99;
-    const max = Math.max(...allPrices) * 1.01;
-    const width = 800;
-    const height = 300;
+    const min = Math.min(...allPrices) * 0.98;
+    const max = Math.max(...allPrices) * 1.02;
+    const width = 1000;
+    const height = 400;
     const paths: Record<string, string> = {};
+    
     Object.entries(backtestData).forEach(([id, prices]) => {
       const points = prices.map((p, i) => {
         const x = (i / (prices.length - 1)) * width;
@@ -60,127 +79,180 @@ export default function StrategiesPage() {
       paths[id] = `M ${points.join(' L ')}`;
     });
     return paths;
-  }, [backtestData, showBacktest]);
+  }, [backtestData]);
 
   return (
-    <div className="space-y-8 pb-10">
-      <div className="flex items-center justify-between">
+    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700 pb-16">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h2 className="text-3xl font-bold text-white">Strategy Comparison</h2>
-          <p className="text-slate-400 mt-1">Compare backtesting results across different trading strategies.</p>
+          <h2 className="text-4xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            Strategy Lab
+            <FlaskConical className="w-8 h-8 text-primary" />
+          </h2>
+          <p className="text-muted mt-2 text-lg">Compare historical performance across diverse algorithmic models.</p>
         </div>
-        <div className="flex gap-3">
-          <button className="flex items-center gap-2 px-4 py-2 bg-white/5 border border-card-border rounded-lg text-sm font-medium hover:bg-white/10 transition-colors">
-            <Download className="w-4 h-4" /> Export CSV
-          </button>
-          <button onClick={handleBacktest} disabled={selected.length < 2}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg text-sm font-bold shadow-lg shadow-primary/20 hover:bg-primary/90 transition-all disabled:opacity-50">
-            <Play className="w-4 h-4" /> Run Backtest
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={handleBacktest}
+            disabled={selected.length < 1 || isBacktesting}
+            className={cn(
+              "flex items-center gap-2 px-8 py-4 bg-primary text-white rounded-xl font-extrabold text-lg shadow-xl shadow-primary/25 transition-all",
+              (selected.length < 1 || isBacktesting) ? "opacity-50 cursor-not-allowed" : "hover:shadow-primary/40 hover:scale-[1.02] active:scale-95"
+            )}
+          >
+            {isBacktesting ? <Activity className="w-6 h-6 animate-pulse" /> : <Play className="w-6 h-6 fill-current" />}
+            {isBacktesting ? 'Computing Alpha...' : 'Compute Comparison'}
           </button>
         </div>
       </div>
 
-      {/* Strategy Cards */}
+      {/* Strategy Selection Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
-        {DUMMY_STRATEGIES.map((s) => (
-          <motion.button
+        {DUMMY_STRATEGIES.map((s, i) => (
+          <motion.div
             key={s.id}
-            whileTap={{ scale: 0.97 }}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: i * 0.05 }}
             onClick={() => toggle(s.id)}
             className={cn(
-              "glass p-4 text-left transition-all duration-200 cursor-pointer",
-              selected.includes(s.id) ? "border-primary bg-primary/5 shadow-lg shadow-primary/10" : "hover:bg-white/5"
+              "glass p-6 glass-hover group border-2 transition-all cursor-pointer relative",
+              selected.includes(s.id) ? "border-primary/50 bg-primary/5 shadow-2xl shadow-primary/10" : "border-transparent"
             )}
           >
-            <div className="flex items-center justify-between mb-3">
-              <div className="w-3 h-3 rounded-full" style={{ backgroundColor: s.color }} />
-              {selected.includes(s.id) && (
-                <span className="text-[8px] font-bold text-primary uppercase">Selected</span>
-              )}
-            </div>
-            <h4 className="font-bold text-sm text-white">{s.name}</h4>
-            <p className="text-[10px] text-slate-500 mt-1 leading-relaxed">{s.description}</p>
-            {s.cagr > 0 && (
-              <div className="mt-3 pt-3 border-t border-white/5 flex justify-between">
-                <span className="text-[10px] text-slate-500">CAGR</span>
-                <span className="text-xs font-bold text-green-500">+{s.cagr}%</span>
+            {selected.includes(s.id) && (
+              <div className="absolute -top-2 -right-2 w-6 h-6 bg-primary rounded-full flex items-center justify-center shadow-lg shadow-primary/30 z-10">
+                <Target className="w-3.5 h-3.5 text-white" />
               </div>
             )}
-          </motion.button>
+            <div className="w-3 h-3 rounded-full mb-4" style={{ backgroundColor: s.color }} />
+            <h4 className="font-extrabold text-white mb-2 leading-tight">{s.name}</h4>
+            <p className="text-[10px] text-muted font-medium mb-4 line-clamp-2">{s.description}</p>
+            <div className="pt-4 border-t border-card-border flex justify-between items-center">
+              <span className="text-[10px] text-muted font-black uppercase">Alpha Index</span>
+              <span className="text-xs font-black text-success">+{s.cagr}%</span>
+            </div>
+          </motion.div>
         ))}
       </div>
 
-      {/* Backtest Chart */}
-      {showBacktest && Object.keys(chartPaths).length > 0 && (
-        <div className="glass p-6">
-          <h3 className="font-bold text-lg text-white mb-6">Backtest Results — Performance Overlay</h3>
-          <svg viewBox="0 0 800 300" className="w-full h-[300px]" preserveAspectRatio="none">
-            {Object.entries(chartPaths).map(([id, path]) => {
-              const strategy = DUMMY_STRATEGIES.find(s => s.id === id);
-              return (
-                <path key={id} d={path} fill="none" stroke={strategy?.color ?? '#fff'} strokeWidth="2" opacity="0.8" />
-              );
-            })}
-          </svg>
-          <div className="flex items-center gap-6 mt-4">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
+        {/* Main Comparison Chart */}
+        <div className="xl:col-span-3">
+          <div className="glass p-8 min-h-[500px] flex flex-col relative overflow-hidden">
+            <div className="flex items-center justify-between mb-8">
+              <h4 className="text-xl font-bold text-white flex items-center gap-2">
+                <BarChart3 className="w-5 h-5 text-primary" />
+                Performance Comparison Matrix
+              </h4>
+              <div className="flex items-center gap-4">
+                {selected.map(id => {
+                  const s = DUMMY_STRATEGIES.find(st => st.id === id);
+                  return (
+                    <div key={id} className="flex items-center gap-1.5 p-1 px-2.5 rounded-full bg-surface-2 border border-card-border">
+                      <div className="w-2 h-2 rounded-full" style={{ backgroundColor: s?.color }} />
+                      <span className="text-[10px] font-black text-white">{s?.name}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex-1 bg-surface-2/20 border border-card-border rounded-2xl relative overflow-hidden">
+              <AnimatePresence>
+                {isBacktesting && (
+                  <motion.div 
+                    initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                    className="absolute inset-0 bg-surface/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center"
+                  >
+                    <div className="w-16 h-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin mb-4" />
+                    <p className="text-xs font-bold text-primary uppercase tracking-[0.2em] animate-pulse">Running Monte Carlo Path Analysis...</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <svg viewBox="0 0 1000 400" className="w-full h-full p-4" preserveAspectRatio="none">
+                {/* Horizontal Grid lines */}
+                {[...Array(5)].map((_, i) => (
+                  <line 
+                    key={i} 
+                    x1="0" y1={i * 100} x2="1000" y2={i * 100} 
+                    stroke="rgba(148, 163, 184, 0.05)" strokeWidth="1" 
+                  />
+                ))}
+                
+                {Object.entries(chartPaths).map(([id, path]) => {
+                  const strategy = DUMMY_STRATEGIES.find(s => s.id === id);
+                  return (
+                    <motion.path 
+                      key={id}
+                      d={path}
+                      fill="none"
+                      stroke={strategy?.color ?? '#fff'}
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={{ duration: 1.5, ease: 'easeOut' }}
+                      className="drop-shadow-[0_0_8px_rgba(0,0,0,0.5)]"
+                    />
+                  );
+                })}
+              </svg>
+
+              {Object.keys(chartPaths).length === 0 && !isBacktesting && (
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-muted">
+                  <GitCompareArrows className="w-16 h-16 mb-4 opacity-10" />
+                  <p className="text-sm font-bold uppercase tracking-[0.2em] opacity-20">Select & Compute to Compare</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Comparison Metrics */}
+        <div className="xl:col-span-1 glass p-8">
+          <h4 className="text-lg font-bold text-white mb-8 border-b border-card-border pb-4">Backtest Metrics</h4>
+          <div className="space-y-8">
             {selected.map(id => {
               const s = DUMMY_STRATEGIES.find(st => st.id === id);
               if (!s) return null;
               return (
-                <div key={id} className="flex items-center gap-2 text-xs">
-                  <div className="w-3 h-0.5 rounded-full" style={{ backgroundColor: s.color }} />
-                  <span className="text-slate-400">{s.name}</span>
+                <div key={id} className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                       <div className="w-2 h-4 rounded-sm" style={{ backgroundColor: s.color }} />
+                       <span className="text-sm font-black text-white">{s.name}</span>
+                    </div>
+                    <span className="text-xs font-bold text-success flex items-center gap-1">
+                       <Zap className="w-3 h-3 fill-current" />
+                       ALPHA
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="p-3 bg-surface-2/40 border border-card-border rounded-xl">
+                       <p className="text-[9px] text-muted font-bold uppercase tracking-wider">CAGR</p>
+                       <p className="text-lg font-black text-white">+{s.cagr}%</p>
+                    </div>
+                    <div className="p-3 bg-surface-2/40 border border-card-border rounded-xl">
+                       <p className="text-[9px] text-muted font-bold uppercase tracking-wider">Sharpe</p>
+                       <p className="text-lg font-black text-primary">{s.sharpe}</p>
+                    </div>
+                    <div className="p-3 bg-surface-2/40 border border-card-border rounded-xl">
+                       <p className="text-[9px] text-muted font-bold uppercase tracking-wider">Drawdown</p>
+                       <p className="text-lg font-black text-danger">-{s.maxDrawdown}%</p>
+                    </div>
+                    <div className="p-3 bg-surface-2/40 border border-card-border rounded-xl">
+                       <p className="text-[9px] text-muted font-bold uppercase tracking-wider">Win Rate</p>
+                       <p className="text-lg font-black text-success">{s.winRate}%</p>
+                    </div>
+                  </div>
                 </div>
               );
             })}
           </div>
-        </div>
-      )}
-
-      {/* Metrics Comparison Table */}
-      <div className="glass p-6">
-        <h3 className="font-bold text-lg text-white mb-6">Key Metrics Comparison</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-white/5 text-slate-500 text-xs font-bold uppercase tracking-wider">
-                <th className="pb-4 text-left">Metric</th>
-                {selected.map(id => {
-                  const s = DUMMY_STRATEGIES.find(st => st.id === id);
-                  return <th key={id} className="pb-4 text-center">{s?.name}</th>;
-                })}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/5">
-              {[
-                { label: 'CAGR', key: 'cagr', suffix: '%', positive: true },
-                { label: 'Max Drawdown', key: 'maxDrawdown', suffix: '%', positive: false },
-                { label: 'Sharpe Ratio', key: 'sharpe', suffix: '', positive: true },
-                { label: 'Sortino Ratio', key: 'sortino', suffix: '', positive: true },
-                { label: 'Calmar Ratio', key: 'calmar', suffix: '', positive: true },
-                { label: 'Win Rate', key: 'winRate', suffix: '%', positive: true },
-                { label: 'Total Trades', key: 'totalTrades', suffix: '', positive: false },
-              ].map(metric => (
-                <tr key={metric.key} className="hover:bg-white/5 transition-colors">
-                  <td className="py-4 text-slate-400 font-medium">{metric.label}</td>
-                  {selected.map(id => {
-                    const s = DUMMY_STRATEGIES.find(st => st.id === id);
-                    const val = (s as any)?.[metric.key] ?? 0;
-                    const bestVal = metric.positive
-                      ? Math.max(...selected.map(sid => (DUMMY_STRATEGIES.find(st => st.id === sid) as any)?.[metric.key] ?? 0))
-                      : Math.min(...selected.map(sid => (DUMMY_STRATEGIES.find(st => st.id === sid) as any)?.[metric.key] ?? 0));
-                    const isBest = val === bestVal && selected.length > 1;
-                    return (
-                      <td key={id} className={cn("py-4 text-center font-mono font-bold", isBest ? "text-primary" : "text-white")}>
-                        {val}{metric.suffix}
-                        {isBest && <span className="ml-1 text-[8px] text-primary">★</span>}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </div>
       </div>
     </div>
